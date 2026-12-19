@@ -1,3 +1,9 @@
+> **About this copy.** Copied with permission from
+> [oihv/fire-collector-simulation](https://github.com/oihv/fire-collector-simulation),
+> with its full commit history. Strategy simulator for our team's robot in ROBOTAC 2025.
+> Contributors, as they appear in the history: Nikolas Tan (oihv) and Justin. The robot
+> firmware is in [fire-collector-bot](https://github.com/nickbryanant/fire-collector-bot).
+
 # fire-collector-simulation
 A game simulation made in Javascript as a mean to simulate the competition situation of fire 
 collection contest.
