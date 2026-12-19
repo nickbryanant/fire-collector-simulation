@@ -26,7 +26,7 @@ extern void pathFind(BotInstruction *moves, FlameColor *const map);
 //==============================================================================
 
 /**
- * Finds the optimal torch placement strategy by evaluating different collection patterns
+ * Finds the best torch placement strategy: highest score, then fewest instructions
  * 
  * @param map 2D grid of flame colors
  * @param bot Bot's current state (position, orientation)
@@ -35,23 +35,10 @@ extern void pathFind(BotInstruction *moves, FlameColor *const map);
 void optimizeTorchPlacementStrategy(FlameColor map[MAP_SIZE][MAP_SIZE], Bot *const bot, BotInstruction *moves);
 
 /**
- * Executes one complete cycle of collecting 4 torches and placing them
- * 
- * @param pattern Array of 4 flame colors to collect in sequence
- * @param lookoutFlag Whether to search for a lookout position (1) or not (0)
- * @param map 2D grid of flame colors
- * @param bot Bot's current state (position, orientation)
- * @param moves Output array to store the generated bot instructions
- * @param insIndex Pointer to current index in the moves array
- * @param lookoutMap Array tracking which columns have been used as lookouts
- * @return 1 if successful, 0 if impossible to complete
+ * Score of one high lookout filled with `pattern` (collection order), matching
+ * the simulator's scoring (Stats.ts) and last-in-first-out placement
  */
-static int processTorchPlacementPhase(
-    const FlameColor pattern[3], uint8_t lookoutFlag,
-    FlameColor map[MAP_SIZE][MAP_SIZE], Bot *const bot,
-    BotInstruction *moves, uint8_t *insIndex,
-    uint8_t *lookoutMap
-);
+int lookoutScore(const FlameColor pattern[FLAMES_PER_LOOKOUT]);
 
 /**
  * Navigate the bot to collect a specific flame color or reach a lookout position
@@ -70,7 +57,7 @@ uint8_t navigateToTarget(
     FlameColor target, uint8_t lookoutFlag,
     FlameColor map[MAP_SIZE][MAP_SIZE], Bot *const bot,
     Node *targetPos, uint8_t *lookoutMap,
-    BotInstruction *moves, uint8_t *insIndex
+    uint8_t *moves, uint8_t *insIndex
 );
 
 //==============================================================================
@@ -111,7 +98,7 @@ void reconstructPath(const Node visited[MAP_SIZE][MAP_SIZE], Stack *prevNodes,
  * @param moves Output array to store the generated bot instructions
  * @param insIndex Pointer to current index in the moves array
  */
-void generateInstruction(Stack *prevNodes, Bot *bot, BotInstruction *moves,
+void generateInstruction(Stack *prevNodes, Bot *bot, uint8_t *moves,
                        uint8_t *insIndex);
 
 //==============================================================================
@@ -134,5 +121,5 @@ void normalizeDirection(const BotOrientation orientation, Node *dir);
  * @param moves Output array to store the generated bot instructions
  * @param insIndex Pointer to current index in the moves array
  */
-void orientateBot(Bot *bot, BotOrientation orientation, BotInstruction *moves,
+void orientateBot(Bot *bot, BotOrientation orientation, uint8_t *moves,
                 uint8_t *insIndex);

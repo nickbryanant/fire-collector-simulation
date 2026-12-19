@@ -4,8 +4,21 @@
 // Constants
 #define Q_SIZE 20
 #define MAP_SIZE 5
-#define PHASES 6 
-#define NUM_STRATEGIES (PHASES * PHASES)
+
+// How many flames go on each high lookout. The robot fills two lookouts, so
+// 4 places all 8 flames. 3 leaves two flames on the field (the earlier
+// experiment); the high lookout has 4 slots, so 4 is the maximum.
+#ifndef FLAMES_PER_LOOKOUT
+#define FLAMES_PER_LOOKOUT 4
+#endif
+
+#define PHASES 6                               // Collection patterns per lookout
+#define NUM_STRATEGIES (PHASES * PHASES)       // Pattern pairs tried (lookout 1, lookout 2)
+
+// Upper bound on instructions for one strategy. The longest plan over every
+// legal starting layout is 58 instructions (checked by test_exhaustive.c),
+// so 96 leaves a wide margin.
+#define MAX_INSTRUCTIONS 96
 
 // Basic enums
 typedef enum { Empty, Blue, Red } FlameColor;
@@ -41,5 +54,4 @@ typedef struct {
   uint8_t x;
   uint8_t y;
   BotOrientation orientation;
-  FlameColor storage[4];
 } Bot;

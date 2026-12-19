@@ -2,9 +2,27 @@
 #include "utils.h"
 #include <stdint.h>
 #include <string.h>
-#include <limits.h>
 
-static const FlameColor patterns[PHASES][3] = {
+#ifdef ALGO_STATS
+// High-water mark of the trial buffer, checked by test_exhaustive.c
+int algo_longest_trial = 0;
+#define NOTE_TRIAL_LENGTH(n) do { if ((n) > algo_longest_trial) algo_longest_trial = (n); } while (0)
+#else
+#define NOTE_TRIAL_LENGTH(n) ((void)0)
+#endif
+
+// Collection orders tried for one lookout (in the order the flames are taken).
+#if FLAMES_PER_LOOKOUT == 4
+static const FlameColor patterns[PHASES][FLAMES_PER_LOOKOUT] = {
+    {Red, Red, Blue, Blue},
+    {Red, Blue, Red, Blue},
+    {Red, Blue, Blue, Red},
+    {Blue, Blue, Red, Red},
+    {Blue, Red, Blue, Red},
+    {Blue, Red, Red, Blue}
+};
+#elif FLAMES_PER_LOOKOUT == 3
+static const FlameColor patterns[PHASES][FLAMES_PER_LOOKOUT] = {
     {Red, Red, Blue},
     {Red, Blue, Red},
     {Red, Blue, Blue},
@@ -12,6 +30,31 @@ static const FlameColor patterns[PHASES][3] = {
     {Blue, Red, Blue},
     {Blue, Red, Red}
 };
+#else
+#error "FLAMES_PER_LOOKOUT must be 3 or 4"
+#endif
+
+/**
+ * Score of one high lookout filled with `pattern`, scored the way the
+ * simulator scores it (Stats.ts): the robot stores flames in a stack, so it
+ * puts them back last-in-first-out, and slots (0,1) and (2,3) score as pairs:
+ * 45 if the two colours differ, otherwise 15 per flame.
+ */
+int lookoutScore(const FlameColor pattern[FLAMES_PER_LOOKOUT]) {
+    FlameColor slot[4] = {Empty, Empty, Empty, Empty};
+    for (int i = 0; i < FLAMES_PER_LOOKOUT; ++i)
+        slot[i] = pattern[FLAMES_PER_LOOKOUT - 1 - i];
+
+    int score = 0;
+    for (int j = 0; j < 4; j += 2) {
+        int filled = (slot[j] != Empty) + (slot[j + 1] != Empty);
+        if (filled == 2 && slot[j] != slot[j + 1])
+            score += 45;
+        else
+            score += 15 * filled;
+    }
+    return score;
+}
 
 
 
@@ -20,36 +63,38 @@ static const FlameColor patterns[PHASES][3] = {
 //==============================================================================
 
 extern void pathFind(BotInstruction *moves, FlameColor *const map) {
-    FlameColor (*matrix)[MAP_SIZE] = generate2DArray(map);
+    // The flattened map from JavaScript is column-major: map[x * MAP_SIZE + y].
+    FlameColor matrix[MAP_SIZE][MAP_SIZE];
+    for (int x = 0; x < MAP_SIZE; x++)
+        for (int y = 0; y < MAP_SIZE; y++)
+            matrix[x][y] = map[x * MAP_SIZE + y];
 
+#ifdef DEBUG_PRINT
     printMap(matrix);
+#endif
 
-    // Initialize bot struct
-    Bot bot;
-    bot.x = 2;
-    bot.y = 0;
-    bot.orientation = Bottom;
-    for (int i = 0; i < 3; i++) {
-        bot.storage[i] = 0;     // Empty flame storage
-    }
+    Bot bot;  // Position and orientation are set for each strategy tried
 
-    uint8_t insIndex = 0;        // Index pointing to next empty slot on moves array
-    uint8_t lookoutMap[5] = {0}; // Array to track which columns have been used as lookouts
-
-    // Find the optimal sequence of moves to collect and place flames
+    // Find the best sequence of moves to collect and place flames
     optimizeTorchPlacementStrategy(matrix, &bot, moves);
 }
 
+/**
+ * Executes one complete cycle: collect FLAMES_PER_LOOKOUT flames in the order
+ * given by `pattern`, drive to an unused lookout and place them.
+ *
+ * @return 1 if successful, 0 if impossible to complete
+ */
 static int processTorchPlacementPhase(
-    const FlameColor pattern[3], uint8_t lookoutFlag,
+    const FlameColor pattern[FLAMES_PER_LOOKOUT],
     FlameColor map[MAP_SIZE][MAP_SIZE], Bot *const bot,
-    BotInstruction *moves, uint8_t *insIndex,
+    uint8_t *moves, uint8_t *insIndex,
     uint8_t *lookoutMap
 ) {
     Node targetPos;
     
-    // Step 1: Collect 3 flames in the specified pattern
-    for (int i = 0; i < 3; ++i) {
+    // Step 1: Collect the flames in the specified pattern
+    for (int i = 0; i < FLAMES_PER_LOOKOUT; ++i) {
         FlameColor target = pattern[i];
         // Navigate to the next flame of the target color
         if (!navigateToTarget(target, 0, map, bot, &targetPos, lookoutMap, moves, insIndex)) {
@@ -61,7 +106,7 @@ static int processTorchPlacementPhase(
     }
 
     // Step 2: Navigate to lookout position (bottom row)
-    FlameColor lastColor = pattern[2];
+    FlameColor lastColor = pattern[FLAMES_PER_LOOKOUT - 1];
     if (!navigateToTarget(lastColor, 1, map, bot, &targetPos, lookoutMap, moves, insIndex)) {
         return 0; // Failed to find path to lookout position
     }
@@ -76,9 +121,9 @@ static int processTorchPlacementPhase(
     orientateBot(bot, Bottom, moves, insIndex);
     (*insIndex)++; // Skip redundant index adjustment from orientateBot
 
-    // Step 3: Place the 3 torches horizontally
-    static const BotInstruction putInstr[3] = {puth0, puth1, puth2};
-    for (int j = 0; j < 3; ++j) {
+    // Step 3: Place the torches side by side, slot 0 first
+    static const BotInstruction putInstr[4] = {puth0, puth1, puth2, puth3};
+    for (int j = 0; j < FLAMES_PER_LOOKOUT; ++j) {
         moves[(*insIndex)++] = putInstr[j];
     }
     
@@ -95,7 +140,7 @@ uint8_t navigateToTarget(
     FlameColor target, uint8_t lookoutFlag,
     FlameColor map[MAP_SIZE][MAP_SIZE], Bot *const bot,
     Node *targetPos, uint8_t *lookoutMap,
-    BotInstruction *moves, uint8_t *insIndex
+    uint8_t *moves, uint8_t *insIndex
 ) {
     uint8_t found = 0;
     Node visited[MAP_SIZE][MAP_SIZE]; // Stores previous nodes for path reconstruction
@@ -121,27 +166,33 @@ uint8_t navigateToTarget(
 //==============================================================================
 
 /**
- * Finds the optimal torch collection strategy by testing all pattern combinations
- * 
- * This function:
- * 1. Tests all combinations of flame collection patterns
- * 2. Selects the pattern that requires the fewest bot instructions
+ * Picks the best strategy: every pair of collection patterns (one per lookout)
+ * is tried, and the plan with the highest score wins; among equal scores, the
+ * one with the fewest instructions.
+ *
+ * The score depends only on the patterns, so a strategy that can't beat the
+ * best score found so far is skipped without simulating it. Only two
+ * instruction buffers are kept (best and current), so this fits in the small
+ * stack of the robot's STM32 as well as in WebAssembly.
  */
 void optimizeTorchPlacementStrategy(
     FlameColor map[MAP_SIZE][MAP_SIZE], Bot *const bot,
     BotInstruction *moves
 ) {
     FlameColor mapCopy[MAP_SIZE][MAP_SIZE];
-    uint8_t lookoutMap[MAP_SIZE] = {0};                // Tracks used lookout columns
-    BotInstruction movesBuffer[NUM_STRATEGIES][64];    // Stores instructions for each strategy
-    uint8_t insCounts[NUM_STRATEGIES] = {0};           // Number of instructions for each strategy
-    
-    uint16_t bestCount = UINT16_MAX;                   // Best (lowest) instruction count found
-    int stratIdx = 0;                                  // Current strategy index
+    uint8_t lookoutMap[MAP_SIZE];                      // Tracks used lookout columns
+    uint8_t best[MAX_INSTRUCTIONS];                    // Best plan found so far
+    uint8_t trial[MAX_INSTRUCTIONS];                   // Plan being tried
+    uint8_t bestCount = 0;                             // Instructions in the best plan
+    int bestScore = -1;                                // Score of the best plan
     
     // Test all combinations of flame collection patterns
     for (int p1 = 0; p1 < PHASES; ++p1) {
         for (int p2 = 0; p2 < PHASES; ++p2) {
+            int score = lookoutScore(patterns[p1]) + lookoutScore(patterns[p2]);
+            if (score < bestScore)
+                continue;  // Can't win: skip without simulating
+
             // Reset bot state to starting position
             bot->x = 2;
             bot->y = 0;
@@ -153,41 +204,27 @@ void optimizeTorchPlacementStrategy(
             
             uint8_t idx = 0;  // Instruction counter
             
-            // Try first phase with pattern p1
-            if (!processTorchPlacementPhase(patterns[p1], 1, mapCopy, bot, movesBuffer[stratIdx], &idx, lookoutMap) ||
-                idx >= bestCount) {
-                stratIdx++;
-                continue;  // Skip if first phase failed or already worse than best
-            }
+            // Fill the first lookout with pattern p1, then the second with p2.
+            // Stop early if a phase fails or the plan is already no better.
+            int ok = processTorchPlacementPhase(patterns[p1], mapCopy, bot, trial, &idx, lookoutMap);
+            NOTE_TRIAL_LENGTH(idx);
+            if (!ok || (score == bestScore && idx >= bestCount))
+                continue;
+            ok = processTorchPlacementPhase(patterns[p2], mapCopy, bot, trial, &idx, lookoutMap);
+            NOTE_TRIAL_LENGTH(idx);
+            if (!ok || (score == bestScore && idx >= bestCount))
+                continue;
             
-            // Try second phase with pattern p2
-            if (!processTorchPlacementPhase(patterns[p2], 1, mapCopy, bot, movesBuffer[stratIdx], &idx, lookoutMap) ||
-                idx >= bestCount) {
-                stratIdx++;
-                continue;  // Skip if second phase failed or already worse than best
-            }
-            
-            // Record results of this strategy
-            insCounts[stratIdx] = idx;
-            if (idx < bestCount) {
-                bestCount = idx;  // Update best count if this is better
-            }
-            stratIdx++;
+            bestScore = score;
+            bestCount = idx;
+            memcpy(best, trial, idx);
         }
     }
     
-    // Find and use the best strategy
-    for (int i = 0; i < stratIdx; ++i) {
-        if (insCounts[i] == bestCount) {
-            // Copy the best strategy to the output moves array
-            memcpy(moves, movesBuffer[i], bestCount * sizeof *moves);
-            moves[bestCount] = stop;  // Add stop instruction at the end
-            return;
-        }
-    }
-    
-    // Fallback: if no valid strategy was found
-    moves[0] = stop;
+    // Copy the best plan out, ending with stop (just stop if nothing worked)
+    for (int i = 0; i < bestCount; ++i)
+        moves[i] = (BotInstruction)best[i];
+    moves[bestCount] = stop;
 }
 
 //==============================================================================
@@ -311,7 +348,7 @@ void reconstructPath(
  * and the direction it needs to move
  */
 void generateInstruction(
-    Stack *prevNodes, Bot *bot, BotInstruction *moves,
+    Stack *prevNodes, Bot *bot, uint8_t *moves,
     uint8_t *insIndex
 ) {
     while (prevNodes->size > 0) {
@@ -405,7 +442,7 @@ void normalizeDirection(const BotOrientation orientation, Node *dir) {
  * Determines most efficient rotation to reach target orientation
  */
 void orientateBot(
-    Bot *bot, BotOrientation orientation, BotInstruction *moves,
+    Bot *bot, BotOrientation orientation, uint8_t *moves,
     uint8_t *insIndex
 ) {
     // Skip if already correctly oriented

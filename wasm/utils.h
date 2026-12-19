@@ -19,7 +19,6 @@ void pushStack(Stack *q, uint8_t x, uint8_t y);
 void initVisitedMatrix(Node matrix[MAP_SIZE][MAP_SIZE]);
 
 // Map utilities
-FlameColor (*generate2DArray(FlameColor *const map))[MAP_SIZE];
 void printInstruction(BotInstruction *arr, uint8_t size);
 void printMap(FlameColor map[MAP_SIZE][MAP_SIZE]);
 void transposeMatrix(FlameColor map[MAP_SIZE][MAP_SIZE]);
