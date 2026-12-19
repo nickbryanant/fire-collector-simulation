@@ -37,7 +37,7 @@ void initQueue(Queue *q) {
 
 Node popQueue(Queue *q) {
   if (q->size == 0)
-    printf("Error: queue is currently empty and tried to be pop.\n");
+    ALGO_LOG("Error: queue is currently empty and tried to be pop.\n");
   if (q->popIndex >= Q_SIZE)
     q->popIndex -= Q_SIZE;
   Node temp;
@@ -50,7 +50,7 @@ Node popQueue(Queue *q) {
 
 void pushQueue(Queue *q, uint8_t x, uint8_t y) {
   if (q->size >= Q_SIZE)
-    printf("Error: trying to push to FULL queue\n");
+    ALGO_LOG("Error: trying to push to FULL queue\n");
   if (q->pushIndex >= Q_SIZE)
     q->pushIndex -= Q_SIZE;
   q->arr[q->pushIndex].x = x;
@@ -67,7 +67,7 @@ void initStack(Stack *q) {
 
 Node popStack(Stack *q) {
   if (q->size == 0)
-    printf("Error: stack is currently empty and tried to be pop.\n");
+    ALGO_LOG("Error: stack is currently empty and tried to be pop.\n");
   Node temp;
   temp.x = q->arr[q->popIndex].x;
   temp.y = q->arr[q->popIndex].y;
@@ -79,7 +79,7 @@ Node popStack(Stack *q) {
 
 void pushStack(Stack *q, uint8_t x, uint8_t y) {
   if (q->size >= Q_SIZE)
-    printf("Error: trying to push to FULL stack\n");
+    ALGO_LOG("Error: trying to push to FULL stack\n");
   q->arr[q->pushIndex].x = x;
   q->arr[q->pushIndex].y = y;
   q->size++;
@@ -89,9 +89,9 @@ void pushStack(Stack *q, uint8_t x, uint8_t y) {
 
 void printInstruction(BotInstruction *arr, uint8_t size) {
   for (int i = 0; i < size; i++) {
-    printf("%d ", arr[i]);
+    ALGO_LOG("%d ", arr[i]);
   }
-  printf("\n");
+  ALGO_LOG("\n");
 }
 
 void printMap(FlameColor map[MAP_SIZE][MAP_SIZE]) {
@@ -100,9 +100,9 @@ void printMap(FlameColor map[MAP_SIZE][MAP_SIZE]) {
   transposeMatrix(mapCopy);
   for (int i = 0; i < MAP_SIZE; i++) {
     for (int j = 0; j < MAP_SIZE; j++) {
-      printf("%d ", mapCopy[i][j]);
+      ALGO_LOG("%d ", mapCopy[i][j]);
     }
-    printf("\n");
+    ALGO_LOG("\n");
   }
 }
 

@@ -1,6 +1,16 @@
 #pragma once
 #include <stdint.h>
 
+// This planner is shared with the robot firmware (fire-collector-bot, User/):
+// keep the two copies identical. On the microcontroller there is no console,
+// so diagnostic messages compile to nothing there.
+#if defined(__arm__) && !defined(ALGO_LOG_ON_ARM)
+#define ALGO_LOG(...) ((void)0)
+#else
+#include <stdio.h>
+#define ALGO_LOG(...) printf(__VA_ARGS__)
+#endif
+
 // Constants
 #define Q_SIZE 20
 #define MAP_SIZE 5
