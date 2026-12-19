@@ -1,4 +1,5 @@
 #include "algo.h"
+#include "utils.h"
 #include <assert.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,11 +9,7 @@ int main() {
   // Red is 2
   // Empty is 0
   Node visited[5][5];
-  Node botPos;
   Node targetPos;
-  Stack prevNodes;
-  BotInstruction moves[50];
-  uint8_t insIndex = 0;
   Bot bot;
   uint8_t lookoutMap[4] = {0};
   bot.x = 2, bot.y = 0;

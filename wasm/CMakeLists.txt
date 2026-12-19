@@ -1,30 +1,34 @@
 cmake_minimum_required(VERSION 3.14)
 project(AlgoProject LANGUAGES C)
 
-# Set C standard
 set(CMAKE_C_STANDARD 99)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE RelWithDebInfo)   # the exhaustive test wants optimisation
+endif()
+add_compile_options(-Wall -Wextra -UNDEBUG)   # keep assert() on in every build type
 
-# Add a debug build rule
-set(CMAKE_BUILD_TYPE debug)
-
-# Add the main C library
+# The path-finding library (also compiled to WebAssembly for the web simulator)
 add_library(algo STATIC algo.c utils.c)
 
-# Enable testing with CTest
+# Same library with the buffer high-water mark recorded, for the exhaustive tests
+add_library(algo_stats STATIC algo.c utils.c)
+target_compile_definitions(algo_stats PRIVATE ALGO_STATS)
+
+# Same, built for 3 flames per lookout (the alternative strategy)
+add_library(algo_stats3 STATIC algo.c utils.c)
+target_compile_definitions(algo_stats3 PUBLIC FLAMES_PER_LOOKOUT=3 PRIVATE ALGO_STATS)
+
 enable_testing()
+foreach(t test_bfs test_queue test_stack test_pathfind)
+  add_executable(${t} ${t}.c)
+  target_link_libraries(${t} PRIVATE algo)
+  add_test(NAME ${t} COMMAND ${t})
+endforeach()
 
-# Add the test executable
-add_executable(test_bfs test_bfs.c)
-target_link_libraries(test_bfs PRIVATE algo)
-add_executable(test_queue test_queue.c)
-target_link_libraries(test_queue PRIVATE algo)
-add_executable(test_stack test_stack.c)
-target_link_libraries(test_stack PRIVATE algo)
-add_executable(test_pathfind test_pathfind.c)
-target_link_libraries(test_pathfind PRIVATE algo)
+add_executable(test_exhaustive test_exhaustive.c)
+target_link_libraries(test_exhaustive PRIVATE algo_stats)
+add_test(NAME test_exhaustive COMMAND test_exhaustive)
 
-# Register the test with CTest
-add_test(NAME BfsTests COMMAND test_bfs)
-add_test(NAME QueueTests COMMAND test_queue)
-add_test(NAME StackTests COMMAND test_stack)
-add_test(NAME PathfindTests COMMAND test_pathfind)
+add_executable(test_exhaustive_3 test_exhaustive.c)
+target_link_libraries(test_exhaustive_3 PRIVATE algo_stats3)
+add_test(NAME test_exhaustive_3 COMMAND test_exhaustive_3)
