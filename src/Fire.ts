@@ -40,6 +40,10 @@ export class Fire extends MainObj {
     return Fire.#tookStack.pop()!; // Assuring typescript that this value won't be undefined
   }
 
+  public static clearTookStack(): void {
+    Fire.#tookStack.length = 0;
+  }
+
   public static getTookStackSize(): number {
     return Fire.#tookStack.length;
   }

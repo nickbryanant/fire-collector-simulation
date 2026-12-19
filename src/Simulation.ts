@@ -1,11 +1,11 @@
 import { pathFind } from "./script";
 import { fireArr, map, bot } from "./sketch";
 import { BotInstruction } from "./Robot";
-import { FlameColor, clearFire, initFire } from "./Fire";
+import { Fire, FlameColor, clearFire, initFire } from "./Fire";
 import { stats } from "./sketch";
 
 export let botMoves: BotInstruction[] = [];
-const botMovesLength: number = 100; // Placeholder number
+const botMovesLength: number = 100; // More than the longest plan (45 instructions)
 declare const Module: any;
 
 const TYPES = {
@@ -56,16 +56,17 @@ export function resetSimulation(): void {
   bot.reset();
   clearFire();
   fireArr.length = 0; // Reset array
+  Fire.clearTookStack(); // Drop flames still held by the robot
   stats.reset();
 }
 
-export function checkHighScore(): void {
-  if (stats.score >= 100) {
-    stats.calcuteAvgMove();
-    stats.calculateAvgRotation();
-    resetSimulation();
-    initSimulation();
-    stats.increaseWinstreak();
-    console.log("Game finished");
-  }
+// A game ends when the robot has run its whole plan. Record it and start the
+// next layout. (Ending on a score threshold instead stopped games halfway
+// through placing, and froze the simulation on plans that never reached it.)
+export function checkGameOver(): void {
+  if (!bot.halt) return;
+  stats.recordGame();
+  console.log(`Game finished: score ${stats.score}`);
+  resetSimulation();
+  initSimulation();
 }

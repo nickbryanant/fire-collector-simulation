@@ -3,7 +3,7 @@ import { Robot, BotOrientation } from './Robot.js';
 import { Map } from './map.js';
 import { Fire } from './Fire.js'
 import { initWasm } from './script.js';
-import { checkHighScore, initSimulation, resetSimulation } from './Simulation.js'; 
+import { checkGameOver, initSimulation, resetSimulation } from './Simulation.js';
 import { Stats } from './Stats.js';
 
 const canvasWidth: number = 1900; // Scale 1:2.67
@@ -21,13 +21,10 @@ export let stats: Stats;
 export let speedSlider: any; // Slider from p5
 
 const s = (p: p5) => {
-  p.preload = async () => {
-    await initWasm();
+  p.setup = () => {
     p.createCanvas(canvasWidth, canvasHeight);
-
     p.angleMode(p.DEGREES);
-  }
-  p.setup = async () => {
+
     // Create slider for speed conrol
     speedSlider = p.createSlider(0, 200, 50, 10);
     speedSlider.position(2000, 500); // This positions outside of <canvas/>
@@ -49,23 +46,26 @@ const s = (p: p5) => {
     }
     map.showLookout(p);
     stats.show(p);
-    checkHighScore();
+    checkGameOver();
   };
 
   p.keyPressed = () => {
-    stats.incrementMoves();
     switch (p.keyCode) {
       case 65: // a 
         bot.dir(-1, 0);
+        stats.incrementMoves();
         break;
       case 68: // d
         bot.dir(1, 0);
+        stats.incrementMoves();
         break;
       case 87: // w
         bot.dir(0, -1);
+        stats.incrementMoves();
         break;
       case 83: // s
         bot.dir(0, 1);
+        stats.incrementMoves();
         break;
 
       case 48: // 0
@@ -93,10 +93,10 @@ const s = (p: p5) => {
       case 40: // bottom
         bot.rotate(BotOrientation.Bottom)
         break;
-      case 82:
+      case 82: // r: new layout, clear all statistics
         resetSimulation();
-        initSimulation();
         stats.resetAll();
+        initSimulation();
         break;
     }
   };
@@ -125,9 +125,12 @@ function drawArena(p: p5) {
   p.square(arenaWidth / 2 - startWidth / 2, 0, startWidth);
 }
 
+// Start the sketch only once the WASM algorithm is ready to be called.
 const canvasElement = document.getElementById('canvas');
 if (canvasElement) {
-  new p5(s, canvasElement);
+  initWasm()
+    .then(() => new p5(s, canvasElement))
+    .catch((err) => console.error("Could not load the path-finding WASM:", err));
 } else {
   console.error("Canvas element with ID 'canvas' not found.");
 }

@@ -1,5 +1,5 @@
 {
-  "homepage": "https://oihv.github.io/fire-collector-simulation/",
+  "homepage": "https://nickbryanant.github.io/fire-collector-simulation/",
   "devDependencies": {
     "@types/p5": "^1.7.6",
     "gh-pages": "^6.3.0",
@@ -7,13 +7,14 @@
     "vite": "^6.2.5"
   },
   "scripts": {
-    "predeploy" : "npm run build",
-    "deploy" : "gh-pages -d dist",
+    "predeploy": "npm run build",
+    "deploy": "gh-pages -d dist",
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:wasmWin": "emcc wasm/algo.c wasm/utils.c -s WASM=1 -sEXPORTED_FUNCTIONS=\"['_pathFind','_malloc','_free']\" -sEXPORTED_RUNTIME_METHODS=\"['ccall','cwrap','HEAP32']\" -o wasm/build/algo.js && copy wasm\\build\\algo.js public\\wasm\\algo.js && copy wasm\\build\\algo.wasm public\\wasm\\algo.wasm",
-    "build:wasm": "emcc wasm/algo.c wasm/utils.c -s WASM=1 -sEXPORTED_FUNCTIONS=_pathFind,_malloc,_free -sEXPORTED_RUNTIME_METHODS='[\"ccall\", \"cwrap\"]' -o wasm/build/algo.js && cp wasm/build/algo.js public/wasm/ && cp wasm/build/algo.wasm public/wasm",
-    "preview": "vite preview"
+    "build:wasmWin": "emcc -O2 wasm/algo.c wasm/utils.c -s WASM=1 -sEXPORTED_FUNCTIONS=\"['_pathFind','_malloc','_free']\" -sEXPORTED_RUNTIME_METHODS=\"['ccall','cwrap','HEAP32']\" -o wasm/build/algo.js && copy wasm\\build\\algo.js public\\wasm\\algo.js && copy wasm\\build\\algo.wasm public\\wasm\\algo.wasm",
+    "build:wasm": "mkdir -p wasm/build && emcc -O2 wasm/algo.c wasm/utils.c -s WASM=1 -sEXPORTED_FUNCTIONS=_pathFind,_malloc,_free -sEXPORTED_RUNTIME_METHODS='[\"ccall\",\"cwrap\",\"HEAP32\"]' -o wasm/build/algo.js && cp wasm/build/algo.js public/wasm/ && cp wasm/build/algo.wasm public/wasm/",
+    "preview": "vite preview",
+    "test:c": "cmake -S wasm -B wasm/build/tests && cmake --build wasm/build/tests && ctest --test-dir wasm/build/tests --output-on-failure"
   },
   "dependencies": {
     "commonjs": "^0.0.1",
