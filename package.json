@@ -1,5 +1,5 @@
 {
-  "homepage": "https://nickbryanant.github.io/fire-collector-simulation/",
+  "homepage": "https://nickbryanant.github.io/robotac_competition-2025-simulator/",
   "devDependencies": {
     "@types/p5": "^1.7.6",
     "gh-pages": "^6.3.0",
